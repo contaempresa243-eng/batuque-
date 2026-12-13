@@ -668,7 +668,7 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 :root.clr #dj,:root.clr #mixed,:root.clr #lyrics{background:rgba(20,20,24,.5)!important;-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3)}
 
 /* ---------- Barras superior e inferior com a cor do tema ---------- */
-#tbar,#bbar{position:fixed;left:0;right:0;z-index:55;pointer-events:none;display:none;background:linear-gradient(90deg,var(--red),var(--yel))}
+#tbar,#bbar{position:fixed;left:0;right:0;z-index:55;pointer-events:none;display:none;background:var(--barbg,linear-gradient(90deg,var(--red),var(--yel)))}
 .apkfs.bars{--tb:26px;--bb:10px}
 .apkfs.bars #tbar{display:block;top:0;height:var(--tb)}
 .apkfs.bars #bbar{display:block;bottom:0;height:var(--bb)}
@@ -937,7 +937,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.40.0';
+const APP_VERSION='1.41.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -973,12 +973,15 @@ const mq=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
 const effMode=()=>CFG.mode==='auto'?(mq&&mq.matches?'light':'dark'):CFG.mode;
 const hsl=(h,s,l)=>{s/=100;l/=100;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12,c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(255*c).toString(16).padStart(2,'0');};return '#'+f(0)+f(8)+f(4);};
 const hueOf=h=>{const n=parseInt(h.slice(1),16),r=(n>>16)/255,g=((n>>8)&255)/255,b=(n&255)/255,M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;if(!d)return 0;let x=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4;x=Math.round(x*60);return (x+360)%360;};
+const BARS=[{id:'tema',n:'Do tema',c:''},{id:'vermelho',n:'Vermelho escuro',c:'#8e1b1b'},{id:'azulejo',n:'Azulejo',c:'#1f62ad'},{id:'cinzento',n:'Cinzento',c:'#5d6268'},{id:'verde',n:'Verde escuro',c:'#1b5e3b'},{id:'lilas',n:'Lilás',c:'#a483d8'},{id:'castanho',n:'Castanho',c:'#6b4226'}];
 function applyTheme(){
   const P=PALS.find(p=>p.id===CFG.pal)||PALS[0],clr0=!!(window.IS_APK&&CFG.clear),m=clr0?'dark':effMode(),d=document.documentElement,st=d.style;
   const prim=m==='light'?P.pl:P.p;
   d.dataset.theme=m;
   const clr=!!(window.IS_APK&&CFG.clear);d.classList.toggle('clr',clr);
   d.classList.toggle('bars',CFG.bars!==false);
+  const bc=(BARS.find(b=>b.id===CFG.bar)||BARS[0]).c;
+  if(bc)st.setProperty('--barbg',`linear-gradient(180deg,${bc},${bc})`);else st.removeProperty('--barbg');
   /* o tema colore todas as superfícies: fundo, cartões, linhas, barras */
   const hu=hueOf(P.a),sat=P.id==='grafite'?12:(P.id==='angola'?22:30);
   const dk={bg:hsl(hu,sat,6.5),card:hsl(hu,sat,10.5),card2:hsl(hu,sat,15),bd:hsl(hu,sat,19),track:hsl(hu,sat,23)};
@@ -1264,6 +1267,7 @@ function renderSettings(){
   }else if(sv==='theme'){
     const t=cur(),cu=t&&covURL(t);
     h+=`<div class="sgroup">Paleta de cores</div><div class="pals">${PALS.map(p=>`<button class="pal${p.id===CFG.pal?' on':''}" data-pal="${p.id}"><span class="sx" style="background:linear-gradient(135deg,${p.a} 50%,${p.p} 50%)"></span>${p.n}</button>`).join('')}</div>`;
+    h+=`<div class="sgroup">Cor das barras (topo e baixo)</div><div class="pals">${BARS.map(b=>`<button class="pal${b.id===(CFG.bar||'tema')?' on':''}" data-bar="${b.id}"><span class="sx" style="background:${b.c||'linear-gradient(135deg,var(--red) 50%,var(--yel) 50%)'}"></span>${b.n}</button>`).join('')}</div>`;
     const has=!!getBg();
     h+=`<div class="sgroup">Galeria</div><div class="srow gal"><div class="gt">${has?'':ic('image')}</div><div class="st"><b>Imagem de fundo</b><small>${has?'Fundo da app personalizado':'Escolhe uma foto da tua galeria'}</small></div><div class="gb"><button class="btn" data-act="bgpick">Escolher da galeria</button>${has?'<button class="btn alt" data-act="bgrm">Remover</button>':''}</div></div>`;
     h+=`<div class="sgroup">Estilo do cartão</div><div class="cards">${CARDS.map(([id,n])=>`<button class="cs${id===CFG.card?' on':''}" data-card="${id}"><div class="bc"${cu?'':' style="background:linear-gradient(135deg,var(--red),var(--yel-d))"'}>${cu?`<img src="${cu}" alt="">`:'♪'}</div>${n}</button>`).join('')}</div>`;
@@ -1294,9 +1298,10 @@ function renderSettings(){
   b.scrollTop=keep;
 }
 $('#sset').addEventListener('click',async e=>{
-  const x=e.target.closest('[data-go],[data-act],[data-pal],[data-mode],[data-card]');if(!x)return;
+  const x=e.target.closest('[data-go],[data-act],[data-pal],[data-bar],[data-mode],[data-card]');if(!x)return;
   const d=x.dataset;
   if(d.go){sv=d.go;renderSettings();$('#sset').scrollTop=0;return;}
+  if(d.bar){CFG.bar=d.bar;saveCfg();applyTheme();renderSettings();return;}
   if(d.pal){CFG.pal=d.pal;saveCfg();applyTheme();renderSettings();return;}
   if(d.mode){CFG.mode=d.mode;saveCfg();applyTheme();renderSettings();return;}
   if(d.card){CFG.card=d.card;saveCfg();applyTheme();renderSettings();return;}
