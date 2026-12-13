@@ -666,6 +666,17 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 .clr nav{border-top:0}
 :root.clr #full,:root.clr #settings,:root.clr.glassv #app{background:rgba(20,20,24,.4)!important;-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3)}
 :root.clr #dj,:root.clr #mixed,:root.clr #lyrics{background:rgba(20,20,24,.5)!important;-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3)}
+
+/* ---------- Barras superior e inferior com a cor do tema ---------- */
+#tbar,#bbar{position:fixed;left:0;right:0;z-index:55;pointer-events:none;display:none;background:linear-gradient(90deg,var(--red),var(--yel))}
+.apkfs.bars{--tb:26px;--bb:10px}
+.apkfs.bars #tbar{display:block;top:0;height:var(--tb)}
+.apkfs.bars #bbar{display:block;bottom:0;height:var(--bb)}
+.apkfs.bars #app{padding-bottom:var(--bb)}
+.apkfs.bars #dj .djh,.apkfs.bars #mixed .mxh,.apkfs.bars #lyrics .lhead,.apkfs.bars .shead{padding-top:calc(var(--tb) + 6px)}
+.apkfs.bars #lyrics .lhead>.ib{top:calc(var(--tb) + 8px)}
+.apkfs.bars #full{padding-top:calc(var(--tb) + 12px)}
+.apkfs.bars .mxfoot,.apkfs.bars #djx,.apkfs.bars .lfoot{margin-bottom:var(--bb)}
 </style>
 </head>
 <body>
@@ -755,6 +766,7 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 <input type="file" id="bkfile" hidden>
 <audio id="audio" preload="metadata"></audio>
 
+<div id="tbar"></div><div id="bbar"></div>
 <script>
 /* APK (Capacitor): o WebView do Android não tem cartão de música nem controlos na notificação.
    Liga o navigator.mediaSession ao plugin nativo BatuqueMedia (notificação com capa, ⏮ ▶/⏸ ⏭, ecrã de bloqueio). */
@@ -925,7 +937,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.39.0';
+const APP_VERSION='1.40.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -966,6 +978,7 @@ function applyTheme(){
   const prim=m==='light'?P.pl:P.p;
   d.dataset.theme=m;
   const clr=!!(window.IS_APK&&CFG.clear);d.classList.toggle('clr',clr);
+  d.classList.toggle('bars',CFG.bars!==false);
   /* o tema colore todas as superfícies: fundo, cartões, linhas, barras */
   const hu=hueOf(P.a),sat=P.id==='grafite'?12:(P.id==='angola'?22:30);
   const dk={bg:hsl(hu,sat,6.5),card:hsl(hu,sat,10.5),card2:hsl(hu,sat,15),bd:hsl(hu,sat,19),track:hsl(hu,sat,23)};
@@ -1260,6 +1273,7 @@ function renderSettings(){
     <button class="srow" data-go="theme"><span class="si">${ic('palette')}</span><span class="st"><b>Tema</b><small>Paleta de cores, galeria e estilo do cartão</small></span>${ic('chev')}</button>
     <div class="srow"><span class="si">${ic('contrast')}</span><span class="st"><b>Aparência</b><small>Escuro, claro ou predefinido (segue o sistema)</small></span><div class="seg">${modes.map(([k,n])=>`<button data-mode="${k}" class="${CFG.mode===k?'on':''}">${n}</button>`).join('')}</div></div>
     ${window.IS_APK?`<button class="srow" data-act="clr"><span class="si">${ic('image')}</span><span class="st"><b>Transparência total</b><small>A app fica transparente e mostra o fundo do telemóvel, como se fosse o próprio ecrã</small></span><span class="sw${CFG.clear?' on':''}"></span></button>`:''}
+    ${window.IS_APK?`<button class="srow" data-act="bars"><span class="si">${ic('image')}</span><span class="st"><b>Barras de cor</b><small>Barra no topo e em baixo com as cores do tema (ecrã inteiro)</small></span><span class="sw${CFG.bars!==false?' on':''}"></span></button>`:''}
     <button class="srow" data-act="fs"><span class="si">${ic('fullscreen')}</span><span class="st"><b>Modo ecrã cheio</b><small>${window.IS_APK?'Esconde a barra de estado e a de navegação · desliza do bordo para as ver':(fsNative()?'Sempre ligado na app instalada':'Ligado por defeito · esconde as barras e entra no primeiro toque')}</small></span><span class="sw${(fsNative()||fsWant())?' on':''}"></span></button>
     <div class="sgroup">Dados</div>
     ${window.IS_APK?`<button class="srow" data-act="libup"><span class="si">${ic('refresh')}</span><span class="st"><b>Atualizar biblioteca</b><small>Procura músicas novas no telefone e importa-as</small></span>${ic('chev')}</button>
@@ -1287,6 +1301,7 @@ $('#sset').addEventListener('click',async e=>{
   if(d.mode){CFG.mode=d.mode;saveCfg();applyTheme();renderSettings();return;}
   if(d.card){CFG.card=d.card;saveCfg();applyTheme();renderSettings();return;}
   if(d.act==='clr'){CFG.clear=!CFG.clear;saveCfg();applyTheme();renderSettings();return;}
+  if(d.act==='bars'){CFG.bars=CFG.bars===false;saveCfg();applyTheme();renderSettings();return;}
   if(d.act==='fs')toggleFS();
   else if(d.act==='update')checkUpdate();
   else if(d.act==='dupes')removeDupes();
