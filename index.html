@@ -649,6 +649,12 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 #full .qc .a{font-size:9px}
 #full .qc .cov{width:100%;height:auto;aspect-ratio:1;border-radius:9px}
 #full .qc .cov svg{width:46%;height:46%;opacity:.95}
+#full>.gh{border:1px solid rgba(255,255,255,.22);position:absolute;left:50%;top:0;width:0;aspect-ratio:1;border-radius:22px;overflow:hidden;pointer-events:none;display:none;opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:opacity .3s}
+#full>.gh.on{display:grid;place-items:center;font-size:60px;font-weight:800;color:#fff}
+#full>.gh>svg{width:38%;height:38%;opacity:.9}
+#full>.gh::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.3)}
+#full>#gup{-webkit-mask-image:linear-gradient(0deg,#000 88%,rgba(0,0,0,.4) 100%);mask-image:linear-gradient(0deg,#000 88%,rgba(0,0,0,.4) 100%)}
+#full>#gdn{-webkit-mask-image:linear-gradient(180deg,#000 88%,rgba(0,0,0,.4) 100%);mask-image:linear-gradient(180deg,#000 88%,rgba(0,0,0,.4) 100%)}
 #bigcov>svg{width:38%;height:38%;opacity:.95}
 #full .qc.on{opacity:1;box-shadow:none}
 #full .qc.on .t{color:var(--yel)}
@@ -736,6 +742,7 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
     <span style="width:40px;flex:none"></span>
   </div>
   <div id="vol"><button class="ib" id="vico" aria-label="Silenciar"></button><div id="vtrack"><div id="vfill"></div></div><span id="vpct">100%</span></div>
+  <div id="gup" class="gh"></div><div id="gdn" class="gh"></div>
   <div id="bigcov" class="bc"></div>
   <div class="tools">
     <button class="ib" id="tshare" aria-label="Enviar"></button>
@@ -969,7 +976,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.44.0';
+const APP_VERSION='1.45.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -4106,7 +4113,7 @@ function updateUI(){
     $('#ft').textContent=t.title;$('#fa').textContent=t.artist;
     $('#bigcov').style.background=cover(t).replace(/^background:/,'');$('#bigcov').innerHTML=covInnerIcon(t);
     const bu=covURL(t);
-    applyFbg();
+    applyFbg();placeGhosts();
     $('#tfav').className='ib'+(t.fav?' on':'');$('#tfav').innerHTML=ic(t.fav?'heart':'heartO',26);
       }
   if($('#lyrics').classList.contains('show'))lyUI();
@@ -4116,7 +4123,23 @@ function updateUI(){
   $('#brep').className='ib'+(repeat?' act':'');
   $('#brep').innerHTML=ic(repeat===2?'rep1':'rep');
 }
-function openFull(){$('#lyrics').classList.remove('show');$('#full').classList.add('show');}
+const GPEEK=22;
+function placeGhosts(){
+  const f=$('#full'),c=$('#bigcov'),u=$('#gup'),d=$('#gdn');if(!f||!f.classList.contains('show')||!u)return;
+  const fr=f.getBoundingClientRect(),r=c.getBoundingClientRect();if(!r.width)return;
+  const n=queue.length;
+  [[u,n>1?(qi>0?qi-1:n-1):-1,-1],[d,n>1?(qi+1<n?qi+1:0):-1,1]].forEach(([g,i,dir])=>{
+    const t=i>=0?byId(queue[i]):null;
+    if(!t||i===qi){g.classList.remove('on');return;}
+    const w=r.width*.88;
+    g.style.width=w+'px';g.style.marginLeft=(-w/2)+'px';
+    g.style.top=(dir<0?r.top-fr.top-GPEEK:r.bottom-fr.top+GPEEK-w)+'px';
+    g.style.background=cover(t).replace(/^background:/,'');g.innerHTML=covInnerIcon(t);
+    g.classList.add('on');
+  });
+}
+addEventListener('resize',()=>requestAnimationFrame(placeGhosts));
+function openFull(){requestAnimationFrame(()=>{placeGhosts();setTimeout(placeGhosts,350);});$('#lyrics').classList.remove('show');$('#full').classList.add('show');}
 $('#fclose').onclick=()=>$('#full').classList.remove('show');
 $('#fmore').onclick=()=>{const t=cur();if(t)trackMenu(t,true);};
 $('#tfav').onclick=()=>{const t=cur();if(t)toggleFav(t);};
