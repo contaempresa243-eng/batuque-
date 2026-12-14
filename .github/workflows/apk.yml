@@ -90,11 +90,19 @@ jobs:
           }
           GRADLE
           cd android && chmod +x gradlew
-          for i in 1 2 3 4 5 6; do
-            if ./gradlew assembleRelease --no-daemon; then exit 0; fi
-            echo "Falha de rede ao descarregar o Gradle (tentativa $i de 6). A repetir em 20s..."
-            rm -rf ~/.gradle/wrapper/dists
-            sleep 20
+          for i in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon 2>&1 | tee /tmp/gradle.log
+            if [ "${PIPESTATUS[0]}" = "0" ]; then exit 0; fi
+            if grep -qE "SSLException|Premature EOF|Connection reset|Read timed out|Could not (GET|HEAD)|gradle-.*-bin.zip|Download.*failed|Connection timed out" /tmp/gradle.log && ! grep -qE "error:|Compilation failed|cannot find symbol|What went wrong:.*Execution failed" /tmp/gradle.log; then
+              echo "Falha de rede (tentativa $i de 3). A repetir em 20s..."
+              rm -rf ~/.gradle/wrapper/dists
+              sleep 20
+            else
+              echo ""
+              echo "================ ERRO DE COMPILAÇÃO (não é rede) ================"
+              grep -nE "error:|warning: \[|cannot find symbol|symbol:|location:|What went wrong|Execution failed|FAILURE" -A3 /tmp/gradle.log | head -80
+              exit 1
+            fi
           done
           exit 1
 
