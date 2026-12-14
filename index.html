@@ -688,6 +688,15 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 #impr .c{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 #impr .c b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
 #impr .c small{font-size:12px;opacity:.8;margin-top:3px}
+#impr .ck{display:none;flex-direction:column;align-items:center;gap:4px}
+#impr .ck svg{width:76px;height:76px;position:static;transform:none;inset:auto}
+#impr .ck circle{fill:rgba(34,197,94,.16);stroke:#22c55e;stroke-width:1.6}
+#impr .ck path{fill:none;stroke:#22c55e;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24}
+#impr .ck small{font-size:12px;opacity:.9}
+#impr.ok svg.ring,#impr.ok .c{display:none}
+#impr.ok .ck{display:flex}
+#impr.ok .ck path{animation:ckdraw .45s ease-out .05s forwards}
+@keyframes ckdraw{to{stroke-dashoffset:0}}
 #impr .c i{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:3px}
 /* ao abrir: esconde o botão + e a lista vazia até a biblioteca estar carregada */
 .booting #fab,.booting #main{visibility:hidden}
@@ -727,13 +736,13 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
     <span style="width:40px;flex:none"></span>
   </div>
   <div id="vol"><button class="ib" id="vico" aria-label="Silenciar"></button><div id="vtrack"><div id="vfill"></div></div><span id="vpct">100%</span></div>
-  <div id="qcar" aria-label="Lista de músicas"></div>
   <div id="bigcov" class="bc"></div>
   <div class="tools">
     <button class="ib" id="tshare" aria-label="Enviar"></button>
     <button class="ib" id="teq" aria-label="Equalizador"></button>
     <button class="ib" id="tcover" aria-label="Mudar capa"></button>
     <button class="ib" id="tfav" aria-label="Favorito"></button>
+    <button class="ib" id="tqueue" aria-label="Lista de músicas"></button>
     <button class="ib" id="fmore" aria-label="Menu"></button>
   </div>
   <input type="range" id="seek" min="0" max="1000" value="0">
@@ -786,7 +795,7 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 <input type="file" id="bkfile" hidden>
 <audio id="audio" preload="metadata"></audio>
 
-<div id="impr"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="imprFg" cx="50" cy="50" r="44" pathLength="100"/></svg><div class="c"><i>Importar</i><b id="imprN">0</b><small id="imprT">de 0</small></div></div>
+<div id="impr"><svg class="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="imprFg" cx="50" cy="50" r="44" pathLength="100"/></svg><div class="c"><i>Importar</i><b id="imprN">0</b><small id="imprT">de 0</small></div><div class="ck"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="M6.5 12.5l3.6 3.6 7.4-7.6"/></svg><small id="imprC"></small></div></div>
 <div id="tbar"></div><div id="bbar"></div>
 <script>
 /* APK (Capacitor): o WebView do Android não tem cartão de música nem controlos na notificação.
@@ -944,7 +953,9 @@ function ordered(arr){
 /* ao entrar numa lista, a música que está a tocar fica no topo, já destacada */
 let focusCur=false;
 function scrollToCur(){
-  const m=$('#main'),r=m.querySelector('.row.on');
+  const m=$('#main');
+  if(rowsRest){const c=cur();const i=c?rowsRest.arr.findIndex(t=>t.id===c.id):-1;if(i>=0)rowsUpTo(i);}
+  const r=m.querySelector('.row.on');
   if(!r){m.scrollTop=0;return;}
   m.scrollTop+=r.getBoundingClientRect().top-m.getBoundingClientRect().top-6;
 }
@@ -958,7 +969,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.43.0';
+const APP_VERSION='1.44.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -1558,7 +1569,11 @@ async function backfill(){
     if(r.dur===undefined){r.dur=dur;if(dur)ch=true;}
     await tx('tracks','readwrite',s=>s.put(r));
     t.cover=r.cover;t.artist=r.artist;t.title=r.title;t.dur=r.dur;t.coverTried=true;t.metaTried=true;t.genre=r.genre;t.genreTried=r.genreTried;
-    if(ch&&++k%6===0)render();
+    /* atualiza só a duração na linha (sem redesenhar a lista toda) */
+    const rr=document.querySelector('.row[data-id="'+t.id+'"] .rt span');if(rr&&t.dur)rr.textContent=fmt(t.dur);
+    if(ch&&++k%150===0)render();
+    /* cede o processador: não atrapalha o arranque das músicas nem os gestos */
+    await new Promise(r=>setTimeout(r,Date.now()-lastPlayTap<5000?900:40));
   }
   bf=false;
   if(ch){render();if(cur())setSession(cur());}
@@ -1660,9 +1675,12 @@ async function load(){
 const isAudio=f=>(f.type||'').startsWith('audio/')||/\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|wma|amr)$/i.test(f.name||'');
 const dupKey=(name,size)=>(name||'').toLowerCase()+'|'+size;
 const imprShow=(n,total)=>{const e=$('#impr');if(!e)return;e.classList.add('show');$('#imprN').textContent=n;$('#imprT').textContent='de '+total;$('#imprFg').style.strokeDashoffset=String(100-Math.min(100,100*n/Math.max(1,total)));};
-const imprHide=()=>{const e=$('#impr');if(e)e.classList.remove('show');};
+const imprHide=()=>{const e=$('#impr');if(e){e.classList.remove('show');setTimeout(()=>e.classList.remove('ok'),300);}};
+const imprDone=n=>{const e=$('#impr');if(!e)return;$('#imprC').textContent=n+(n>1?' músicas':' música');e.classList.add('show','ok');clearTimeout(imprDone.t);imprDone.t=setTimeout(imprHide,1900);};
 async function importFiles(list){
-  try{return await importFiles0(list);}finally{imprHide();}
+  let r=null;
+  try{r=await importFiles0(list);}finally{if(!(r&&(r.n||r.moved)))imprHide();}
+  if(r&&(r.n||r.moved))imprDone(r.n||r.moved);
 }
 async function importFiles0(list){
   let n=0,skip=0,moved=0;const total=list.length,folders=new Set();
@@ -1692,12 +1710,11 @@ async function importFiles0(list){
     if(total>6)imprShow(n+skip,total);
   }
   if(n){
-    toast(n+(n>1?' músicas adicionadas':' música adicionada')+(folders.size?' · '+folders.size+(folders.size>1?' pastas':' pasta'):'')+(skip?' · '+skip+' já existiam':''),3200);
     await load();
   }else if(moved){
-    toast(moved+(moved>1?' músicas arrumadas':' música arrumada')+' nas subpastas',3200);
     await load();
   }else toast(skip?'Essas músicas já estavam na biblioteca':'Nenhuma música encontrada',2800);
+  return {n,moved};
 }
 $('#bkfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)backupImport(f);};
 $('#file').onchange=async e=>{
@@ -1934,8 +1951,24 @@ function rowHTML(t,i){
     <div class="rt"><span>${t.dur?fmt(t.dur):'--:--'}</span><span>${fmtSize(t.blob.size)}</span></div>
     ${sel?'':`<button class="ib" data-act="more">${ic('more',22)}</button>`}</div>`;
 }
+/* lista longa: desenha as primeiras linhas já e o resto aos poucos, para a app abrir e responder logo */
+const RFIRST=60;let rowsRest=null,rowsNext=null,rowsT=0;
+function rowsMore(n){
+  const r=rowsRest;if(!r)return;
+  const end=Math.min(r.arr.length,r.at+n),m=$('#main'),sen=$('#rmore');
+  if(r.at<end&&sen)sen.insertAdjacentHTML('beforebegin',r.arr.slice(r.at,end).map((t,k)=>rowHTML(t,r.at+k)).join(''));
+  r.at=end;
+  if(r.at>=r.arr.length){rowsRest=null;if(sen)sen.remove();}
+}
+function rowsUpTo(i){const r=rowsRest;if(r&&i>=r.at)rowsMore(i-r.at+40);}
+function rowsStart(){
+  clearTimeout(rowsT);
+  const tick=()=>{if(!rowsRest)return;rowsMore(100);rowsT=setTimeout(tick,60);};
+  rowsT=setTimeout(tick,250);
+}
+$('#main').addEventListener('scroll',()=>{if(!rowsRest)return;const m=$('#main');if(m.scrollHeight-m.scrollTop-m.clientHeight<1500)rowsMore(120);},{passive:true});
 function render(){
-  const m=$('#main');let h='';
+  const m=$('#main');let h='';rowsNext=null;
   document.documentElement.classList.toggle('clearbg',view.t==='lib'||view.t==='folders'||view.t==='folder');
   document.documentElement.classList.toggle('glassv',view.t==='stats'||view.t==='lists'||view.t==='fav'||view.t==='list');
   document.querySelectorAll('nav button').forEach(b=>{
@@ -1996,10 +2029,13 @@ function render(){
     }else{
       if(subsN)h+=`<div class="a" style="padding:14px 2px 8px;font-weight:600">Músicas · ${arr.length}</div>`;
       if((view.t==='list'||view.t==='folder')&&!search)h+=`<div class="parow"><button class="btn" id="playall" style="margin:0">▶ Tocar tudo</button><button class="pshuf" id="pshuf" aria-label="Aleatório">${ic('shuf',24)}</button></div>`;
-      h+=grid?'<div class="gl">'+arr.map(gridHTML).join('')+'</div>':arr.map(rowHTML).join('');
+      if(grid)h+='<div class="gl">'+arr.map(gridHTML).join('')+'</div>';
+      else if(arr.length>RFIRST){h+=arr.slice(0,RFIRST).map(rowHTML).join('')+'<div id="rmore"></div>';rowsNext={arr,at:RFIRST};}
+      else h+=arr.map(rowHTML).join('');
     }
   }
   m.innerHTML=h;
+  rowsRest=rowsNext;rowsNext=null;if(rowsRest)rowsStart();
   const nl=$('#newlist');if(nl)nl.onclick=newList;
   const stm=$('#stmore');if(stm)stm.onclick=statsMenu;
   const stg=$('#stgenre');if(stg)stg.onclick=folderStyleMenu;
@@ -2278,8 +2314,9 @@ function syncQueue(){
   if(i<0)return;
   queue=ids;qi=i;
 }
+let lastPlayTap=0;
 function loadCur(){
-  const t=cur();if(!t)return;
+  const t=cur();if(!t)return;lastPlayTap=Date.now();
   if((xfActive||xfPrep)&&!xfStarting)xfStop();
   if(curUrl)URL.revokeObjectURL(curUrl);
   curUrl=URL.createObjectURL(t.blob);
@@ -2407,61 +2444,6 @@ async function setSession(t){
 try{localStorage.removeItem('batuque_np');}catch(e){}
 if('serviceWorker'in navigator){navigator.serviceWorker.getRegistration().then(r=>r&&r.getNotifications({tag:'batuque-np'}).then(l=>l.forEach(n=>n.close()))).catch(()=>{});}
 
-
-/* ---------- Carrossel de músicas (ecrã completo) ---------- */
-const qcar=$('#qcar');let qcSig='',qcT=0;const QW=161,QM=80;
-/* carrossel infinito: janela de 161 cartões à volta da música atual, com a fila a dar a volta; recentra-se quando o dedo chega perto dos bordos */
-const qcCard=(i,t,mid)=>`<div class="qc${i===qi?' on':''}${mid?' mid':''}" data-i="${i}"><div class="cov" style="${cover(t)}">${covInnerIcon(t)}</div><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>`;
-function qcBuild(c){
-  const n=queue.length;let h='';
-  if(!n){qcar.innerHTML='';return;}
-  for(let k=0;k<QW;k++){
-    const i=(((c-QM+k)%n)+n)%n,t=byId(queue[i]);if(!t)continue;
-    h+=qcCard(i,t,k===QM);
-  }
-  qcar.innerHTML=h;
-}
-function qcScrollTo(el,smooth){
-  if(!el||!qcar.clientWidth)return;
-  qcar.scrollTo({left:Math.max(0,el.offsetLeft-(qcar.clientWidth-el.offsetWidth)/2),behavior:smooth?'smooth':'auto'});
-}
-function qcCenter(smooth){qcScrollTo(qcar.querySelector('.qc.mid')||qcar.querySelector('.qc.on'),smooth);}
-function renderCar(){
-  const sig=queue.length+':'+(queue[0]||'')+':'+ctxName;
-  if(sig===qcSig&&qcar.childElementCount){
-    /* a mesma fila: só muda o cartão ativo, e a faixa desliza até ele */
-    const els=[...qcar.children].filter(e=>+e.dataset.i===qi);
-    if(els.length){
-      const mid=qcar.scrollLeft+qcar.clientWidth/2;
-      els.sort((x,y)=>Math.abs(x.offsetLeft+x.offsetWidth/2-mid)-Math.abs(y.offsetLeft+y.offsetWidth/2-mid));
-      qcar.querySelectorAll('.qc.on').forEach(e=>e.classList.remove('on'));
-      els.forEach(e=>e.classList.add('on'));
-      qcScrollTo(els[0],true);
-      return;
-    }
-  }
-  qcSig=sig;
-  qcBuild(qi);
-  requestAnimationFrame(()=>qcCenter(false));
-}
-qcar.addEventListener('scroll',()=>{
-  clearTimeout(qcT);
-  qcT=setTimeout(()=>{
-    const ch=qcar.children;if(ch.length<3||!queue.length)return;
-    const step=ch[1].offsetLeft-ch[0].offsetLeft||80,w=ch[0].offsetWidth;
-    const k=Math.max(0,Math.min(ch.length-1,Math.round((qcar.scrollLeft+(qcar.clientWidth-w)/2-ch[0].offsetLeft)/step)));
-    if(k>=25&&k<=ch.length-26)return;
-    const el=ch[k],c=+el.dataset.i,off=el.offsetLeft-qcar.scrollLeft;
-    qcBuild(c);
-    const mid=qcar.querySelector('.qc.mid');
-    if(mid)qcar.scrollTo({left:mid.offsetLeft-off,behavior:'auto'});
-  },110);
-},{passive:true});
-qcar.addEventListener('click',e=>{
-  const x=e.target.closest('.qc');if(!x)return;
-  const i=+x.dataset.i;if(i===qi)return;
-  qi=i;loadCur();
-});
 
 /* ---------- Mix entre músicas (crossfade) ----------
    A música atual é copiada para um segundo leitor, já a tocar em silêncio e sincronizado, antes da transição.
@@ -4125,7 +4107,7 @@ function updateUI(){
     $('#bigcov').style.background=cover(t).replace(/^background:/,'');$('#bigcov').innerHTML=covInnerIcon(t);
     const bu=covURL(t);
     applyFbg();
-    $('#tfav').className='ib'+(t.fav?' on':'');$('#tfav').innerHTML=ic(t.fav?'heart':'heartO',26);renderCar();
+    $('#tfav').className='ib'+(t.fav?' on':'');$('#tfav').innerHTML=ic(t.fav?'heart':'heartO',26);
       }
   if($('#lyrics').classList.contains('show'))lyUI();
   $('#bplay').innerHTML=ic(audio.paused?'play':'pause');
@@ -4134,7 +4116,7 @@ function updateUI(){
   $('#brep').className='ib'+(repeat?' act':'');
   $('#brep').innerHTML=ic(repeat===2?'rep1':'rep');
 }
-function openFull(){$('#lyrics').classList.remove('show');$('#full').classList.add('show');requestAnimationFrame(()=>qcCenter(false));}
+function openFull(){$('#lyrics').classList.remove('show');$('#full').classList.add('show');}
 $('#fclose').onclick=()=>$('#full').classList.remove('show');
 $('#fmore').onclick=()=>{const t=cur();if(t)trackMenu(t,true);};
 $('#tfav').onclick=()=>{const t=cur();if(t)toggleFav(t);};
@@ -4142,6 +4124,7 @@ $('#bplay').onclick=toggle;$('#bnext').onclick=()=>next(false);$('#bprev').oncli
 $('#bshuf').onclick=()=>{shuffle=!shuffle;toast(shuffle?'Aleatório ligado':'Aleatório desligado');updateUI();};
 $('#brep').onclick=()=>{repeat=(repeat+1)%3;toast(['Repetir desligado','Repetir tudo','Repetir uma'][repeat]);updateUI();};
 $('#fclose').innerHTML=ic('down');$('#fmore').innerHTML=ic('more');
+$('#tqueue').innerHTML=ic('queue');$('#tqueue').onclick=openQueue;
 $('#tshare').innerHTML=ic('share');$('#teq').innerHTML=ic('tune');$('#tcover').innerHTML=ic('image');
 $('#tshare').onclick=()=>shareTrack(cur());
 $('#teq').onclick=openEQ;
