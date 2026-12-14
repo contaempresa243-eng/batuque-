@@ -677,6 +677,18 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 .apkfs.bars #lyrics .lhead>.ib{top:calc(var(--tb) + 8px)}
 .apkfs.bars #full{padding-top:calc(var(--tb) + 12px)}
 .apkfs.bars .mxfoot,.apkfs.bars #djx,.apkfs.bars .lfoot{margin-bottom:var(--bb)}
+
+/* ---------- Indicador circular de importação ---------- */
+#impr{position:fixed;left:50%;top:50%;width:148px;height:148px;margin:-74px 0 0 -74px;border-radius:50%;z-index:70;display:grid;place-items:center;background:rgba(20,20,24,.6);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 10px 36px rgba(0,0,0,.4);color:#fff;opacity:0;transform:scale(.88);pointer-events:none;transition:opacity .2s,transform .2s}
+#impr.show{opacity:1;transform:scale(1)}
+#impr svg{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);transform:rotate(-90deg)}
+#impr circle{fill:none;stroke-width:6}
+#impr .bg{stroke:rgba(255,255,255,.18)}
+#impr .fg{stroke:var(--yel);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .25s linear}
+#impr .c{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+#impr .c b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+#impr .c small{font-size:12px;opacity:.8;margin-top:3px}
+#impr .c i{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:3px}
 </style>
 </head>
 <body>
@@ -766,6 +778,7 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 <input type="file" id="bkfile" hidden>
 <audio id="audio" preload="metadata"></audio>
 
+<div id="impr"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="imprFg" cx="50" cy="50" r="44" pathLength="100"/></svg><div class="c"><i>Importar</i><b id="imprN">0</b><small id="imprT">de 0</small></div></div>
 <div id="tbar"></div><div id="bbar"></div>
 <script>
 /* APK (Capacitor): o WebView do Android não tem cartão de música nem controlos na notificação.
@@ -937,7 +950,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.41.0';
+const APP_VERSION='1.42.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -1638,11 +1651,17 @@ async function load(){
 /* ---------- Importar ---------- */
 const isAudio=f=>(f.type||'').startsWith('audio/')||/\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|wma|amr)$/i.test(f.name||'');
 const dupKey=(name,size)=>(name||'').toLowerCase()+'|'+size;
+const imprShow=(n,total)=>{const e=$('#impr');if(!e)return;e.classList.add('show');$('#imprN').textContent=n;$('#imprT').textContent='de '+total;$('#imprFg').style.strokeDashoffset=String(100-Math.min(100,100*n/Math.max(1,total)));};
+const imprHide=()=>{const e=$('#impr');if(e)e.classList.remove('show');};
 async function importFiles(list){
+  try{return await importFiles0(list);}finally{imprHide();}
+}
+async function importFiles0(list){
   let n=0,skip=0,moved=0;const total=list.length,folders=new Set();
   /* mapa das músicas que já existem (nome + tamanho), actualizado durante a importação */
   const have=new Map();
   for(const x of tracks){if(x.fname&&x.blob)have.set(dupKey(x.fname,x.blob.size),x);}
+  if(total>6)imprShow(0,total);
   for(const it of list){
     const folder=it.folder,fname=it.f?it.f.name:it.name,fsize=it.f?it.f.size:it.size;
     const key=dupKey(fname,fsize),dup=have.get(key);
@@ -1654,7 +1673,7 @@ async function importFiles(list){
           else if(!(dup.alt||[]).includes(folder)){dup.alt=[...(dup.alt||[]),folder];await tx('tracks','readwrite',s=>s.put(dup));moved++;}
         }catch(e){}
       }
-      skip++;continue;
+      skip++;if(total>6&&skip%8===0)imprShow(n+skip,total);continue;
     }
     try{
       const f=it.f||await it.get();
@@ -1662,7 +1681,7 @@ async function importFiles(list){
       const t={id:crypto.randomUUID(),title:tg.title||nm.title,artist:tg.artist||nm.artist,blob:f,added:Date.now()+n,fav:false,cover:tg.cover,coverTried:true,metaTried:true,genre:tg.genre||'',genreTried:true,folder:folder||'',fname:f.name,auto:!!it.auto,psize:it.auto?it.size:undefined};
       await tx('tracks','readwrite',s=>s.put(t));have.set(key,t);n++;if(folder)folders.add(folder);
     }catch(e){skip++;}
-    if(total>6&&(n+skip)%4===0)toast('A importar… '+(n+skip)+'/'+total,1500);
+    if(total>6)imprShow(n+skip,total);
   }
   if(n){
     toast(n+(n>1?' músicas adicionadas':' música adicionada')+(folders.size?' · '+folders.size+(folders.size>1?' pastas':' pasta'):'')+(skip?' · '+skip+' já existiam':''),3200);
