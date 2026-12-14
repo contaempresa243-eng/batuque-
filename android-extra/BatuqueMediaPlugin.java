@@ -6,6 +6,7 @@ import android.net.Uri;
 import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
@@ -252,6 +253,35 @@ public class BatuqueMediaPlugin extends Plugin {
                 Intent i = new Intent(Intent.ACTION_SEND);
                 i.setType(mime);
                 i.putExtra(Intent.EXTRA_STREAM, u);
+                i.putExtra(Intent.EXTRA_SUBJECT, title);
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getActivity().startActivity(Intent.createChooser(i, title));
+                call.resolve();
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        });
+    }
+
+    /** Abre a janela de partilha com vários ficheiros (ex.: áudio + letra .txt) recebidos por shareChunk. */
+    @PluginMethod
+    public void shareFiles(PluginCall call) {
+        final String[] names = call.getString("names", "").split("\\|");
+        final String[] mimes = call.getString("mimes", "").split("\\|");
+        final String title = call.getString("title", "");
+        final String text = call.getString("text", "");
+        if (getActivity() == null) { call.reject("sem atividade"); return; }
+        getActivity().runOnUiThread(() -> {
+            try {
+                File dir = new File(getContext().getCacheDir(), "share");
+                ArrayList<Uri> us = new ArrayList<>();
+                for (String n : names) {
+                    if (n.isEmpty()) continue;
+                    File f = new File(dir, n.replaceAll("[\\\\/:*?\"<>|]", "_"));
+                    us.add(FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f));
+                }
+                Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                i.setType("*/*");
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, us);
                 i.putExtra(Intent.EXTRA_SUBJECT, title);
                 i.putExtra(Intent.EXTRA_TEXT, text);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
