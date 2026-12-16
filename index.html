@@ -693,6 +693,8 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 #full>#gstk{position:absolute;inset:0;z-index:0;pointer-events:none}
 #gstk .gh{position:absolute;left:0;top:0;width:0;aspect-ratio:1;border-radius:22px;overflow:hidden;display:none;border:1px solid rgba(255,255,255,.25);box-shadow:0 6px 16px rgba(0,0,0,.35)}
 #gstk .gh.on{display:grid;place-items:center;font-size:60px;font-weight:800;color:#fff}
+[data-card=disc] #gstk .gh{border-radius:50%}
+[data-card=sharp] #gstk .gh{border-radius:0}
 #gstk .gh>svg{width:38%;height:38%;opacity:.9}
 #gstk .gh::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--dk,.2))}
 #bigcov>svg{width:38%;height:38%;opacity:.95}
@@ -1032,7 +1034,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.54.1';
+const APP_VERSION='1.54.2';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -4574,10 +4576,13 @@ const GPEEK=13,GN=3,GK=[1,.9,.8];
 let gKey='';
 function placeGhosts(){
   const f=$('#full'),c=$('#bigcov'),st=$('#gstk');if(!f||!st||!f.classList.contains('show'))return;
-  const fr=f.getBoundingClientRect(),r=c.getBoundingClientRect();if(!r.width)return;
+  /* medidas do layout (não mudam com translate/rotação do cartão) */
+  const r={left:c.offsetLeft,top:c.offsetTop,width:c.offsetWidth,height:c.offsetHeight};if(!r.width)return;
+  r.right=r.left+r.width;r.bottom=r.top+r.height;
+  const fr={left:0,top:0};
   const n=queue.length;
   if(!st.children.length){for(let d=0;d<2;d++)for(let k=0;k<GN;k++){const g=document.createElement('div');g.className='gh';st.appendChild(g);}}
-  const key=queue[qi]+'|'+n+'|'+shuffle+'|'+Math.round(r.top)+'|'+Math.round(r.left)+'|'+Math.round(r.width);if(key===gKey)return;gKey=key;
+  const key=queue[qi]+'|'+n+'|'+shuffle+'|'+r.top+'|'+r.left+'|'+r.width;if(key===gKey)return;gKey=key;
   [...st.children].forEach((g,j)=>{
     const dir=j<GN?-1:1,k=(j%GN)+1;
     const i=n>k?((qi+dir*k)%n+n)%n:-1;
