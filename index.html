@@ -136,7 +136,9 @@ nav button.on{color:var(--yel)}
 .tools{display:flex;justify-content:space-between;align-items:center;padding:0 4px}
 .tools .ib{color:var(--tx);padding:10px}
 .tools svg{width:26px;height:26px}
-#sheet .chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 8px}
+#sheet .vrbtn.on{background:var(--yel)!important;color:#111!important}
+.vrhint{font-size:12px;color:var(--mut);margin:0 16px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 8px}
 #sheet .chip{display:inline-block;width:auto;padding:8px 14px;border-radius:999px;background:var(--card2);font-size:14px}
 #sheet .chip.on{background:var(--yel);color:var(--onp)}
 .eqrow{display:grid;grid-template-columns:64px 1fr 56px;align-items:center;gap:10px;padding:2px 14px}
@@ -1003,7 +1005,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.50.1';
+const APP_VERSION='1.51.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -2356,7 +2358,7 @@ function loadCur(){
   if((xfActive||xfPrep)&&!xfStarting)xfStop();
   if(curUrl)URL.revokeObjectURL(curUrl);
   curUrl=URL.createObjectURL(t.blob);
-  if(eqG.some(g=>g)&&!actx)initEQ();
+  if((eqG.some(g=>g)||vrOn)&&!actx)initEQ();
   if(actx&&actx.state==='suspended')actx.resume();
   audio.src=curUrl;
   audio.play().catch(()=>{});
@@ -2690,7 +2692,8 @@ async function backupImport(file){
 /* ---------- Equalizador (Web Audio) ---------- */
 const EQF=[60,230,910,3600,14000],EQL=['60 Hz','230 Hz','910 Hz','3,6 kHz','14 kHz'];
 const EQP={'Normal':[0,0,0,0,0],'Graves':[6,4,0,-1,-2],'Agudos':[-2,-1,0,4,6],'Voz':[-3,-1,4,3,-1],'Rock':[5,3,-2,3,5],'Pop':[-1,2,4,2,-1],'Eletrónica':[6,4,0,2,5]};
-let eqG=[0,0,0,0,0],actx=null,eqNodes=[],vzAn=null;
+let eqG=[0,0,0,0,0],actx=null,eqNodes=[],vzAn=null,vrSplit=null,vrOn=false;
+try{vrOn=localStorage.getItem('batuque_vr')==='1';}catch(e){}
 try{const s=JSON.parse(localStorage.getItem('batuque_eq'));if(Array.isArray(s)&&s.length===5)eqG=s.map(Number);}catch(e){}
 const fmtdb=v=>(v>0?'+':'')+v+' dB';
 function initEQ(){
@@ -2707,10 +2710,27 @@ function initEQ(){
       n.frequency.value=f;if(n.type==='peaking')n.Q.value=1;
       n.gain.value=eqG[i];prev.connect(n);prev=n;return n;
     });
+    /* remoção de voz: a voz está no centro (igual nos dois canais); L−R cancela-a. Graves (<140 Hz) mantêm-se à parte. */
+    vrSplit=actx.createChannelSplitter(2);
+    const vrNeg=actx.createGain(),vrDiff=actx.createGain(),vrHp=actx.createBiquadFilter(),vrBass=actx.createGain(),vrLp=actx.createBiquadFilter(),vrOut=actx.createGain();
+    vrNeg.gain.value=-1;vrHp.type='highpass';vrHp.frequency.value=140;vrLp.type='lowpass';vrLp.frequency.value=140;vrBass.gain.value=.5;vrOut.gain.value=1.5;
+    vrSplit.connect(vrDiff,0);vrSplit.connect(vrNeg,1);vrNeg.connect(vrDiff);vrDiff.connect(vrHp);vrHp.connect(vrOut);
+    vrSplit.connect(vrBass,0);vrSplit.connect(vrBass,1);vrBass.connect(vrLp);const vrLp2=actx.createBiquadFilter();vrLp2.type='lowpass';vrLp2.frequency.value=120;vrLp.frequency.value=120;vrLp.connect(vrLp2);vrLp2.connect(vrOut);vrOut.connect(eqNodes[0]);
+    applyVR();
     vzAn=actx.createAnalyser();vzAn.fftSize=256;vzAn.smoothingTimeConstant=.55;
     prev.connect(vzAn);vzAn.connect(actx.destination);
     return true;
   }catch(e){actx=null;return false;}
+}
+function applyVR(){
+  if(!mainGain||!eqNodes.length||!vrSplit)return;
+  try{mainGain.disconnect();}catch(e){}
+  mainGain.connect(vrOn?vrSplit:eqNodes[0]);
+}
+function setVR(on){
+  vrOn=!!on;try{localStorage.setItem('batuque_vr',vrOn?'1':'0');}catch(e){}
+  if(!actx&&vrOn)initEQ();
+  applyVR();
 }
 function applyEQ(){
   eqNodes.forEach((n,i)=>{n.gain.value=eqG[i];});
@@ -2749,19 +2769,20 @@ function openEQ(){
   if(!initEQ()){toast('Equalizador não suportado neste navegador');return;}
   if(actx.state==='suspended')actx.resume();
   const b=$('#sbox');
-  b.innerHTML='<h3>Equalizador</h3><div class="chips">'+Object.keys(EQP).map(k=>`<button class="chip" data-p="${k}">${k}</button>`).join('')+'</div>'
+  b.innerHTML='<h3>Equalizador</h3><button class="mxbtn vrbtn" data-vr="1"></button><div class="vrhint">Tira a voz e deixa só a melodia. Funciona melhor em músicas gravadas em estéreo com a voz ao centro.</div><div class="chips">'+Object.keys(EQP).map(k=>`<button class="chip" data-p="${k}">${k}</button>`).join('')+'</div>'
     +'<div class="xfh">Mix entre músicas</div><div class="xfrow"><span>Transição</span><input type="range" min="0" max="12" step="1" value="'+xfade+'" data-x="1"><output id="xfout"></output></div><div class="xfhint">A música seguinte começa a entrar antes de a atual acabar, como num DJ set. Funciona em listas e pastas; 0 desliga.</div><button class="mxbtn" data-mx="1">Criar mix de músicas</button><button class="mxbtn" data-dj="1">Mini DJ (duas músicas ao vivo)</button>'
     +EQF.map((f,i)=>`<div class="eqrow"><span>${EQL[i]}</span><input type="range" min="-12" max="12" step="1" value="${eqG[i]}" data-b="${i}"><output>${fmtdb(eqG[i])}</output></div>`).join('');
   const sync=()=>{
     b.querySelectorAll('input[data-b]').forEach((el,i)=>{el.value=eqG[i];el.nextElementSibling.textContent=fmtdb(eqG[i]);});
     b.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',EQP[c.dataset.p].every((v,i)=>v===eqG[i])));
   };
-  b.onclick=e=>{if(e.target.closest('[data-mx]')){mxOpen();return;}if(e.target.closest('[data-dj]')){djOpen();return;}const c=e.target.closest('.chip');if(!c)return;eqG=EQP[c.dataset.p].slice();applyEQ();sync();};
+  const vrUI=()=>{const v=b.querySelector('.vrbtn');v.textContent=vrOn?'Remover voz: LIGADO (só instrumental)':'Remover voz: desligado';v.classList.toggle('on',vrOn);};
+  b.onclick=e=>{if(e.target.closest('[data-vr]')){setVR(!vrOn);vrUI();return;}if(e.target.closest('[data-mx]')){mxOpen();return;}if(e.target.closest('[data-dj]')){djOpen();return;}const c=e.target.closest('.chip');if(!c)return;eqG=EQP[c.dataset.p].slice();applyEQ();sync();};
   const xo=()=>{$('#xfout').textContent=xfade?xfade+' s':'Desligada';};
   b.oninput=e=>{const el=e.target;
     if(el.dataset.x!==undefined){xfade=+el.value;try{localStorage.setItem(XF_KEY,String(xfade));}catch(x){}xo();return;}
     if(el.dataset.b===undefined)return;eqG[+el.dataset.b]=+el.value;applyEQ();sync();};
-  sync();xo();
+  sync();xo();vrUI();
   $('#sheet').classList.add('show');
 }
 
