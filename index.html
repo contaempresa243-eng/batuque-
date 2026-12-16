@@ -1005,7 +1005,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.51.0';
+const APP_VERSION='1.51.1';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -2716,16 +2716,122 @@ function initEQ(){
     vrNeg.gain.value=-1;vrHp.type='highpass';vrHp.frequency.value=140;vrLp.type='lowpass';vrLp.frequency.value=140;vrBass.gain.value=.5;vrOut.gain.value=1.5;
     vrSplit.connect(vrDiff,0);vrSplit.connect(vrNeg,1);vrNeg.connect(vrDiff);vrDiff.connect(vrHp);vrHp.connect(vrOut);
     vrSplit.connect(vrBass,0);vrSplit.connect(vrBass,1);vrBass.connect(vrLp);const vrLp2=actx.createBiquadFilter();vrLp2.type='lowpass';vrLp2.frequency.value=120;vrLp.frequency.value=120;vrLp.connect(vrLp2);vrLp2.connect(vrOut);vrOut.connect(eqNodes[0]);
-    applyVR();
+    applyVR();vrLoad();
     vzAn=actx.createAnalyser();vzAn.fftSize=256;vzAn.smoothingTimeConstant=.55;
     prev.connect(vzAn);vzAn.connect(actx.destination);
     return true;
   }catch(e){actx=null;return false;}
 }
+/* Remoção de voz melhorada (AudioWorklet): analisa o som por frequências (STFT) e atenua o que é igual nos dois canais,
+   mas só na zona da voz (~250 Hz a ~12 kHz). Mantém graves, agudos e instrumentos com estéreo. */
+function vrWorkletCode(){
+  class VR extends AudioWorkletProcessor{
+    constructor(){
+      super();
+      const N=2048,H=512;this.N=N;this.H=H;
+      this.win=new Float64Array(N);for(let i=0;i<N;i++)this.win[i]=Math.sqrt(.5-.5*Math.cos(2*Math.PI*i/N));
+      this.iL=new Float64Array(N);this.iR=new Float64Array(N);this.w=0;this.cnt=0;
+      this.acL=new Float64Array(N);this.acR=new Float64Array(N);this.rp=0;
+      this.q=[new Float32Array(16384),new Float32Array(16384)];this.qw=0;this.qr=0;
+      this.re=new Float64Array(N);this.im=new Float64Array(N);
+      this.cos=new Float64Array(N/2);this.sin=new Float64Array(N/2);
+      for(let i=0;i<N/2;i++){this.cos[i]=Math.cos(2*Math.PI*i/N);this.sin[i]=-Math.sin(2*Math.PI*i/N);}
+      this.rev=new Uint16Array(N);for(let i=0,b=Math.log2(N);i<N;i++){let r=0;for(let j=0;j<b;j++)if(i&(1<<j))r|=1<<(b-1-j);this.rev[i]=r;}
+      this.sm=new Float64Array(N/2+1);this.sim=new Float64Array(N/2+1);
+      this.k1=Math.max(1,Math.round(120*N/sampleRate));this.k2=Math.round(260*N/sampleRate);
+      this.k3=Math.round(9000*N/sampleRate);this.k4=Math.round(13000*N/sampleRate);
+    }
+    fft(inv){
+      const N=this.N,re=this.re,im=this.im,rev=this.rev;
+      for(let i=0;i<N;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+      for(let size=2;size<=N;size<<=1){
+        const half=size>>1,step=N/size;
+        for(let i=0;i<N;i+=size){
+          for(let j=i,k=0;j<i+half;j++,k+=step){
+            const wr=this.cos[k],wi=inv?-this.sin[k]:this.sin[k];
+            const l=j+half,tr=re[l]*wr-im[l]*wi,ti=re[l]*wi+im[l]*wr;
+            re[l]=re[j]-tr;im[l]=im[j]-ti;re[j]+=tr;im[j]+=ti;
+          }
+        }
+      }
+    }
+    frame(){
+      const N=this.N,H=this.H,re=this.re,im=this.im,win=this.win;
+      for(let i=0;i<N;i++){const p=(this.w+i)%N,g=win[i];re[i]=this.iL[p]*g;im[i]=this.iR[p]*g;}
+      this.fft(false);
+      const h=N/2,Lr=new Float64Array(h+1),Li=new Float64Array(h+1),Rr=new Float64Array(h+1),Ri=new Float64Array(h+1);
+      let sideE=0,midE=0;
+      for(let k=0;k<=h;k++){
+        const k2=(N-k)%N,ar=re[k],ai=im[k],br=re[k2],bi=-im[k2];
+        Lr[k]=(ar+br)/2;Li[k]=(ai+bi)/2;
+        /* R = (Z - conj(Z[N-k])) / (2i) */
+        const dr=(ar-br)/2,di=(ai-bi)/2;Rr[k]=di;Ri[k]=-dr;
+        const sr=Lr[k]-Rr[k],si=Li[k]-Ri[k],mr=Lr[k]+Rr[k],mi=Li[k]+Ri[k];
+        sideE+=sr*sr+si*si;midE+=mr*mr+mi*mi;
+      }
+      const mono=sideE<1e-4*midE+1e-12;
+      const sim=this.sim,sm=this.sm;
+      for(let k=0;k<=h;k++){
+        const cr=Lr[k]*Rr[k]+Li[k]*Ri[k],m2=Lr[k]*Lr[k]+Li[k]*Li[k]+Rr[k]*Rr[k]+Ri[k]*Ri[k];
+        const s=m2>1e-14?Math.max(0,2*cr/m2):0;sim[k]=s;
+      }
+      for(let k=0;k<=h;k++){
+        const a=sim[Math.max(0,k-1)],b=sim[k],c=sim[Math.min(h,k+1)];
+        const v=(a+2*b+c)/4;sm[k]=.45*sm[k]+.55*v;
+      }
+      for(let k=0;k<=h;k++){
+        let e=0;
+        if(!mono){
+          e=k<this.k1?0:k<this.k2?(k-this.k1)/(this.k2-this.k1):k<this.k3?1:k<this.k4?1-(k-this.k3)/(this.k4-this.k3):0;
+        }
+        const M=1-e*.985*Math.min(1,sm[k]*1.08);
+        Lr[k]*=M;Li[k]*=M;Rr[k]*=M;Ri[k]*=M;
+      }
+      for(let k=0;k<=h;k++){
+        re[k]=Lr[k]-Ri[k];im[k]=Li[k]+Rr[k];
+        if(k>0&&k<h){re[N-k]=Lr[k]+Ri[k];im[N-k]=-Li[k]+Rr[k];}
+      }
+      this.fft(true);
+      for(let i=0;i<N;i++){const p=(this.rp+i)%N,g=win[i]/N*.5;this.acL[p]+=re[i]*g;this.acR[p]+=im[i]*g;}
+      for(let i=0;i<H;i++){
+        const p=(this.rp+i)%N,qi=this.qw&16383;
+        this.q[0][qi]=this.acL[p];this.q[1][qi]=this.acR[p];this.qw++;this.acL[p]=0;this.acR[p]=0;
+      }
+      this.rp=(this.rp+H)%N;
+    }
+    process(inputs,outputs){
+      const inp=inputs[0],out=outputs[0];
+      if(!out||!out.length)return true;
+      const L=inp&&inp[0],R=(inp&&inp[1])||L,n=out[0].length;
+      for(let i=0;i<n;i++){
+        this.iL[this.w]=L?L[i]:0;this.iR[this.w]=R?R[i]:0;this.w=(this.w+1)%this.N;
+        if(++this.cnt%this.H===0)this.frame();
+      }
+      for(let i=0;i<n;i++){
+        let l=0,r=0;
+        if(this.qr<this.qw){const qi=this.qr&16383;l=this.q[0][qi];r=this.q[1][qi];this.qr++;}
+        out[0][i]=l;if(out[1])out[1][i]=r;
+      }
+      return true;
+    }
+  }
+  registerProcessor('bt-vr',VR);
+}
+let vrNode=null,vrTried=false;
+function vrLoad(){
+  if(vrTried||!actx||!actx.audioWorklet)return;vrTried=true;
+  try{
+    const url=URL.createObjectURL(new Blob(['('+vrWorkletCode.toString()+')()'],{type:'application/javascript'}));
+    actx.audioWorklet.addModule(url).then(()=>{
+      vrNode=new AudioWorkletNode(actx,'bt-vr',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'});
+      vrNode.connect(eqNodes[0]);applyVR();
+    }).catch(()=>{});
+  }catch(e){}
+}
 function applyVR(){
   if(!mainGain||!eqNodes.length||!vrSplit)return;
   try{mainGain.disconnect();}catch(e){}
-  mainGain.connect(vrOn?vrSplit:eqNodes[0]);
+  mainGain.connect(vrOn?(vrNode||vrSplit):eqNodes[0]);
 }
 function setVR(on){
   vrOn=!!on;try{localStorage.setItem('batuque_vr',vrOn?'1':'0');}catch(e){}
