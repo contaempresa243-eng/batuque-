@@ -448,6 +448,24 @@ a.srow{color:inherit;text-decoration:none}
 .ltr button{flex:1;padding:9px 6px;border-radius:10px;font-size:14px;font-weight:600;color:var(--mut)}
 .ltr button.on{background:var(--yel);color:var(--onp)}
 #lyrics .lbar{display:flex;align-items:center;gap:8px;padding:6px 14px 8px}
+#lyrics .lbtns{display:flex;gap:6px;margin-left:auto}
+#lyrics .lbtns button{width:34px;height:34px;border-radius:50%;background:var(--card2);color:var(--tx);display:grid;place-items:center}
+#lyrics .lbtns svg{width:18px;height:18px}
+#lpop{position:absolute;z-index:8;min-width:150px;max-width:210px;background:#1b1b20;color:#f4f4f4;border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12)}
+#lpop button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;color:#f4f4f4}
+#lpop button.on{background:rgba(255,255,255,.14);color:var(--yel)}
+#lpop button:active{background:rgba(255,255,255,.1)}
+#lyed{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;background:#141418;color:#f4f4f4;max-width:640px;margin:auto}
+#lyed.show{display:flex}
+#lyed .lyedh{padding:calc(14px + env(safe-area-inset-top)) 16px 8px}
+#lyed .lyedh b{display:block;font-size:18px}#lyed .lyedh small{color:#9a9a9a;font-size:12px}
+#lyedx{flex:1;margin:6px 14px;padding:12px;border-radius:12px;background:#1f1f25;color:#f4f4f4;border:1px solid #33333b;font:16px/1.55 inherit;resize:none;outline:none}
+#lyed .lyedf{display:flex;gap:10px;padding:8px 14px calc(14px + env(safe-area-inset-bottom))}
+#lyed .lyedf button{flex:1;padding:13px;border-radius:12px;font-weight:700;background:#2a2a32;color:#f4f4f4}
+#lyed .lyedf #lyeds{background:var(--yel);color:#111}
+:root:root #lyrics.lbg-light{--bg:#eceef1;--card:#dfe2e6;--card2:#d2d6dc;--tx:#17191d;--mut:#5a6068;--yel:#b8730a;--onp:#fff;background:linear-gradient(180deg,#f3f4f6,#d6d9de)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root:root #lyrics.lbg-dark{--bg:#000;--card:#111;--card2:#1c1c1c;--tx:#f4f4f4;--mut:#a0a0a0;background:#000!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#lyrics.lbg-light .lfoot,#lyrics.lbg-dark .lfoot{background:linear-gradient(0deg,var(--bg) 55%,transparent)}
 #lglobe{width:38px;height:38px;border-radius:50%;background:var(--card2);color:var(--tx);display:grid;place-items:center;flex:none;font-size:11px;font-weight:800}
 #lglobe svg{width:22px;height:22px}
 #lglobe.on{background:var(--yel);color:#111}
@@ -789,10 +807,11 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 
 <div id="lyrics">
   <div class="lhead"><button class="ib" id="lyback" aria-label="Voltar"></button><div id="lhtxt"><div id="lhtt"></div><div id="lhta"></div></div><div id="lplayer"></div></div>
-  <div class="lbar"><button id="lglobe" aria-label="Traduzir a letra"></button><button id="lauto" aria-pressed="true">Letra a subir</button></div>
+  <div class="lbar"><button id="lglobe" aria-label="Traduzir a letra"></button><button id="lauto" aria-pressed="true">Letra a subir</button><div class="lbtns"><button id="ldel" aria-label="Apagar letra guardada"></button><button id="ledit" aria-label="Editar texto da letra"></button><button id="lbg" aria-label="Fundo do ecrã de letra"></button></div></div>
   <div id="ltext"></div>
   <div class="lfoot"><button class="lbtn pill" id="lknow" aria-label="Sabias?"></button><button class="lbtn" id="lsearch" aria-label="Procurar letra"></button><div class="lacts"><button class="lbtn sm" id="lprint" aria-label="Imprimir letra"></button><button class="lbtn sm" id="lshare" aria-label="Partilhar letra"></button></div></div>
 </div>
+<div id="lyed"><div class="lyedh"><b id="lyedt">Editar letra</b><small>Texto original da música</small></div><textarea id="lyedx" spellcheck="false" placeholder="Cola ou escreve a letra aqui…"></textarea><div class="lyedf"><button id="lyedc">Cancelar</button><button id="lyeds">Guardar</button></div></div>
 <div id="linfo"><div class="ib2"><div class="ihead"><h2 id="linfot"></h2><button id="linfox" aria-label="Fechar"></button></div><div class="ibody" id="linfob"></div></div></div>
 <div id="mixed">
   <div class="mxh"><button class="ib" id="mxback" aria-label="Voltar"></button><h2>Criar mix</h2></div>
@@ -927,6 +946,7 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 'use strict';
 const $=s=>document.querySelector(s);
 const IC={
+  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
   globe:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.95a15.6 15.6 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.9 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14a8.2 8.2 0 0 1 0-4h3.38a16.5 16.5 0 0 0 0 4H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zM8.03 8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.6 15.6 0 0 0 8.03 8zM12 19.96A14.7 14.7 0 0 1 10.09 16h3.82A14.7 14.7 0 0 1 12 19.96zM14.34 14H9.66a14.7 14.7 0 0 1 0-4h4.68a14.7 14.7 0 0 1 0 4zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14a16.5 16.5 0 0 0 0-4h3.38a8.2 8.2 0 0 1 0 4h-3.38z',
 lyrics:'M3 5h12v2H3V5zm0 4h12v2H3V9zm0 4h8v2H3v-2zM19 3v10.55A3.5 3.5 0 1017 17V7h4V3h-2z',search:'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',print:'M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z',
 bulb:'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z',play:'M8 5v14l11-7z',settings:'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',pause:'M6 5h4v14H6zm8 0h4v14h-4z',
@@ -1012,7 +1032,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.52.0';
+const APP_VERSION='1.53.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -3827,30 +3847,83 @@ function lyShownText(){
 }
 let lyLines=[],lyTot=0,lyIdx=-1;
 let lyTimes=null;
+function lyAncTimes(e){
+  /* tempos por linha a partir de âncoras marcadas pelo utilizador (interpolação pelo tamanho das linhas) */
+  const L=e.t.split('\n'),m=L.length,d=audio.duration||(cur()&&cur().dur)||0;
+  if(!e.anc||!e.anc.length||m<2||!d)return null;
+  const W=[0];for(let i=0;i<m;i++)W.push(W[i]+(L[i].trim()?L[i].length+8:4));
+  const A=e.anc.slice().sort((a,b)=>a[0]-b[0]).filter(a=>a[0]>=0&&a[0]<m);
+  if(!A.length)return null;
+  const P=A.slice();
+  if(P[0][0]>0)P.unshift([0,Math.max(0,Math.min(d*.04,P[0][1]-1))]);
+  const last=P[P.length-1];
+  if(last[0]<m-1){const pl=P.length>1?(P[P.length-1][1]-P[P.length-2][1])/Math.max(1,W[P[P.length-1][0]]-W[P[P.length-2][0]]):(d*.88)/W[m];
+    const te=Math.max(last[1]+3,Math.min(d*.96,last[1]+pl*(W[m-1]-W[last[0]])));P.push([m-1,te]);}
+  const out=new Array(m);
+  for(let k=0;k<P.length-1;k++){
+    const a=P[k],b=P[k+1];
+    for(let i=a[0];i<=b[0];i++){const f=b[0]===a[0]?0:(W[i]-W[a[0]])/(W[b[0]]-W[a[0]]||1);out[i]=a[1]+f*(b[1]-a[1]);}
+  }
+  out[P[P.length-1][0]]=P[P.length-1][1];
+  for(let i=0;i<m;i++)if(out[i]===undefined)out[i]=i?out[i-1]:0;
+  return out;
+}
 function lyTimesFor(n){
   const t=cur(),e=t&&lyDB[t.id];
-  if(!e||!e.lrc)return null;
+  if(!e)return null;
+  if(!e.lrc){
+    const base=lyAncTimes(e);if(!base||n<2)return null;
+    const m=base.length,out=[];for(let j=0;j<n;j++)out.push(base[Math.round(j*(m-1)/(n-1))]);return out;
+  }
   const T=lyParseLrc(e.lrc).map(a=>a[0]);if(T.length<8||n<2)return null;
   const m=T.length,out=[];
   for(let j=0;j<n;j++)out.push(T[Math.round(j*(m-1)/(n-1))]);
   return out;
 }
 /* letras antigas sem tempos: tenta obter a versão sincronizada em segundo plano */
+const lyUpTried={};
+function lyHint(){
+  const t=cur(),e=t&&lyDB[t.id];if(!e||e.lrc||e.anc||lyLang!=='orig')return;
+  try{if(localStorage.getItem('batuque_lyhint'))return;localStorage.setItem('batuque_lyhint','1');}catch(x){}
+  setTimeout(()=>toast('Dica: se a cor não acompanhar a música, mantém premida a linha que está a ser cantada para sincronizar.',6000),1200);
+}
 async function lyUpgrade(){
   const t=cur();if(!t)return;const e=lyDB[t.id];
-  if(!e||e.lrc||e.lt||navigator.onLine===false)return;
-  e.lt=1;lySave();
+  if(!e||e.lrc||lyUpTried[t.id]||navigator.onLine===false)return;
+  lyUpTried[t.id]=1;
   const id=t.id,E=encodeURIComponent,title=lyClean(t.title),artist=lyArtist(t.artist),d=Math.round(audio.duration||t.dur||0);
   let o=null;
   if(artist)o=await lyJson('https://lrclib.net/api/get?artist_name='+E(artist)+'&track_name='+E(title)+(d?'&duration='+d:''));
   if(!(o&&o.syncedLyrics)){
     const a=await lyJson('https://lrclib.net/api/search?q='+E((artist+' '+title).trim()));
-    if(Array.isArray(a))o=a.find(z=>z.syncedLyrics&&(!d||!z.duration||Math.abs(z.duration-d)<=6))||null;
+    if(Array.isArray(a))o=a.find(z=>z.syncedLyrics&&(!d||!z.duration||Math.abs(z.duration-d)<=12))||null;
   }
   if(!(o&&o.syncedLyrics)||lyParseLrc(o.syncedLyrics).length<8)return;
-  e.lrc=o.syncedLyrics;e.t=lyParseLrc(e.lrc).map(a=>a[1]).join('\n');delete e.pt;delete e.en;lySave();
+  e.lrc=o.syncedLyrics;e.t=lyParseLrc(e.lrc).map(a=>a[1]).join('\n');['pt','en','es','fr','anc'].forEach(k=>delete e[k]);lySave();
   if(cur()&&cur().id===id){lyLang='orig';lyRender();toast('Letra sincronizada com a música',2500);}
 }
+/* manter premida uma linha enquanto é cantada = sincronizar a letra com a música */
+let lyLP=0;
+$('#ltext').addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.ll');if(!el)return;
+  const t=cur();if(!t||lyLang!=='orig')return;const en=lyDB[t.id];if(!en||en.lrc)return;
+  const idx=lyLines.findIndex(o=>o.el===el);if(idx<0)return;
+  const x0=e.clientX,y0=e.clientY;
+  clearTimeout(lyLP);
+  lyLP=setTimeout(()=>{
+    const ct=audio.currentTime;
+    en.anc=(en.anc||[]).filter(a=>a[0]!==idx&&((a[0]<idx&&a[1]<ct)||(a[0]>idx&&a[1]>ct)));
+    en.anc.push([idx,ct]);lySave();
+    lyTimes=lyTimesFor(lyLines.length);lyTouch=0;lyTick();
+    if(navigator.vibrate)try{navigator.vibrate(30);}catch(_){}
+    toast('Sincronizado: esta linha começa aqui',2200);
+  },550);
+  const cancel=()=>clearTimeout(lyLP);
+  const mv=ev=>{if(Math.abs(ev.clientX-x0)>8||Math.abs(ev.clientY-y0)>8)cancel();};
+  document.addEventListener('pointerup',cancel,{once:true});document.addEventListener('pointercancel',cancel,{once:true});
+  document.addEventListener('pointermove',mv,{once:false,passive:true});
+  setTimeout(()=>document.removeEventListener('pointermove',mv),700);
+});
 function lyBuild(x){
   const box=$('#ltext');box.textContent='';lyLines=[];lyTot=0;lyIdx=-1;lyTimes=lyTimesFor(x.split('\n').length);
   const fr=document.createDocumentFragment();
@@ -3865,7 +3938,7 @@ function lyRender(msg){
   if(msg){box.innerHTML='';const d=document.createElement('div');d.className='empty';d.textContent=msg;box.append(d);return;}
   if(!t){box.innerHTML='<div class="empty"><b>Sem música a tocar</b>Toca uma música para ver ou procurar a letra.</div>';return;}
   const x=lyShownText();
-  if(x){lyBuild(x);lyTick();lyUpgrade();return;}
+  if(x){lyBuild(x);lyTick();lyUpgrade();lyHint();return;}
   const e=lyDB[t.id];
   box.innerHTML='<div class="empty"><b>'+(e?'Ainda não traduzida':'Letra não encontrada')+'</b>'+(e?'Toca no botão do globo e escolhe o idioma outra vez.':'Toca no botão de busca para procurar a letra desta música. É preciso ter internet.')+'</div>';
 }
@@ -4262,13 +4335,60 @@ function lyTick(){
 audio.addEventListener('play',lyTick);audio.addEventListener('seeked',lyTick);audio.addEventListener('pause',lyTick);audio.addEventListener('loadedmetadata',lyTick);
 new MutationObserver(lyTick).observe($('#lyrics'),{attributes:true,attributeFilter:['class']});
 $('#lsearch').onclick=lySearch;$('#lprint').onclick=lyPrint;$('#lshare').onclick=lyShare;
-$('#lglobe').onclick=()=>sheet('Traduzir a letra para',[
-  {label:'Original (sem tradução)',fn:()=>lySetLang('orig')},
-  {label:'Português',fn:()=>lySetLang('pt')},
-  {label:'English',fn:()=>lySetLang('en')},
-  {label:'Español',fn:()=>lySetLang('es')},
-  {label:'Français',fn:()=>lySetLang('fr')}
+function lyPop(anchor,items,cur){
+  lyPopClose();
+  const ly=$('#lyrics'),p=document.createElement('div');p.id='lpop';
+  p.innerHTML=items.map((it,i)=>`<button data-i="${i}" class="${it.on?'on':''}">${esc(it.label)}</button>`).join('');
+  ly.appendChild(p);
+  const lr=ly.getBoundingClientRect(),ar=anchor.getBoundingClientRect();
+  p.style.top=(ar.bottom-lr.top+6)+'px';
+  p.style.left=Math.max(8,Math.min(ar.left-lr.left,lr.width-p.offsetWidth-8))+'px';
+  p.onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=items[+b.dataset.i].fn;lyPopClose();f();};
+  setTimeout(()=>document.addEventListener('pointerdown',lyPopOut,true),0);
+}
+function lyPopOut(e){if(!e.target.closest('#lpop'))lyPopClose();}
+function lyPopClose(){const p=$('#lpop');if(p)p.remove();document.removeEventListener('pointerdown',lyPopOut,true);}
+$('#lglobe').onclick=()=>lyPop($('#lglobe'),[
+  {label:'Original',on:lyLang==='orig',fn:()=>lySetLang('orig')},
+  {label:'Português',on:lyLang==='pt',fn:()=>lySetLang('pt')},
+  {label:'English',on:lyLang==='en',fn:()=>lySetLang('en')},
+  {label:'Español',on:lyLang==='es',fn:()=>lySetLang('es')},
+  {label:'Français',on:lyLang==='fr',fn:()=>lySetLang('fr')}
 ]);
+/* apagar / editar / fundo */
+$('#ldel').innerHTML=ic('trash');$('#ledit').innerHTML=ic('edit');$('#lbg').innerHTML=ic('palette');
+$('#ldel').onclick=()=>{
+  const t=cur();if(!t)return;
+  if(!lyDB[t.id]){toast('Esta música não tem letra guardada',2500);return;}
+  sheet('Apagar a letra guardada desta música?',[{label:'Apagar letra',danger:true,fn:()=>{delete lyDB[t.id];lySave();lyLang='orig';lyRender();toast('Letra apagada',2200);}},{label:'Cancelar',fn:()=>{}}]);
+};
+$('#ledit').onclick=()=>{
+  const t=cur();if(!t){toast('Toca uma música primeiro',2500);return;}
+  const e=lyDB[t.id];
+  $('#lyedt').textContent='Editar letra · '+t.title;
+  $('#lyedx').value=e?e.t:'';
+  $('#lyed').classList.add('show');setTimeout(()=>$('#lyedx').focus(),200);
+};
+$('#lyedc').onclick=()=>$('#lyed').classList.remove('show');
+$('#lyeds').onclick=()=>{
+  const t=cur();if(!t)return;
+  const x=$('#lyedx').value.replace(/\r/g,'').replace(/\n{4,}/g,'\n\n\n').trim();
+  if(!x){toast('O texto está vazio. Para remover a letra usa o botão do lixo.',3500);return;}
+  const e=lyDB[t.id]||{};
+  if(e.t!==x){lyDB[t.id]={t:x,ts:Date.now(),lt:1,src:'Editada'};}
+  lySave();lyLang='orig';$('#lyed').classList.remove('show');lyRender();toast('Letra guardada',2000);
+};
+const LYBG='batuque_lybg';let lyBg='';
+try{lyBg=localStorage.getItem(LYBG)||'';}catch(e){}
+function lyBgApply(){const l=$('#lyrics');l.classList.toggle('lbg-light',lyBg==='light');l.classList.toggle('lbg-dark',lyBg==='dark');}
+lyBgApply();
+$('#lbg').onclick=()=>lyPop($('#lbg'),[
+  {label:'Padrão (tema)',on:!lyBg,fn:()=>setLyBg('')},
+  {label:'Branco-cinzento',on:lyBg==='light',fn:()=>setLyBg('light')},
+  {label:'Preto',on:lyBg==='dark',fn:()=>setLyBg('dark')}
+]);
+function setLyBg(v){lyBg=v;try{localStorage.setItem(LYBG,v);}catch(e){}lyBgApply();}
+
 audio.addEventListener('timeupdate',()=>{const p=$('#lprog');if(p){const d=audio.duration||0;p.style.width=d?(audio.currentTime/d*100)+'%':'0';}});
 
 /* ---------- Mini player móvel ---------- */
