@@ -27,7 +27,15 @@ jobs:
       - name: Instalar Capacitor e criar projeto Android
         run: |
           npm install
+          CAPV=$(node -p "require('@capacitor/core/package.json').version.split('.')[0]")
+          npm install @capacitor/push-notifications@$CAPV --no-audit --no-fund
           npx cap add android
+          if [ -f google-services.json ]; then
+            cp google-services.json android/app/google-services.json
+            grep -q "google-services" android/build.gradle || sed -i "/com.android.tools.build:gradle/a\\        classpath 'com.google.gms:google-services:4.4.2'" android/build.gradle
+          else
+            echo "AVISO: google-services.json não existe; as notificações não vão funcionar"
+          fi
           npx cap sync android
 
       - name: Instalar ImageMagick
@@ -47,7 +55,13 @@ jobs:
           GRADLE
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <application#' $M
-          sed -i 's#</application>#    <service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>#' $M
+          sed -i 's#</application>#    <service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_batuque" />\n    <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="batuque_avisos" />\n    </application>#' $M
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/ic_stat_batuque.xml <<'ICON'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+          </vector>
+          ICON
           S=android/app/src/main/res/values/styles.xml
           sed -i 's#<style name="AppTheme.NoActionBar"[^>]*>#&\n        <item name="android:windowIsTranslucent">true</item>\n        <item name="android:windowShowWallpaper">true</item>\n        <item name="android:windowBackground">@android:color/transparent</item>#' $S
           if [ -f icon-512.png ]; then
