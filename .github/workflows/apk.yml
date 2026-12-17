@@ -51,6 +51,7 @@ jobs:
           dependencies {
               implementation "androidx.documentfile:documentfile:1.0.1"
               implementation "androidx.media:media:1.7.0"
+              implementation "com.google.firebase:firebase-messaging:24.1.0"
           }
           GRADLE
           M=android/app/src/main/AndroidManifest.xml
@@ -104,13 +105,14 @@ jobs:
           }
           GRADLE
           cd android && chmod +x gradlew
-          for i in 1 2 3; do
-            ./gradlew assembleRelease --no-daemon 2>&1 | tee /tmp/gradle.log
+          EXTRA=""
+          for i in 1 2 3 4; do
+            ./gradlew assembleRelease --no-daemon $EXTRA 2>&1 | tee /tmp/gradle.log
             if [ "${PIPESTATUS[0]}" = "0" ]; then exit 0; fi
-            if grep -qE "SSLException|Premature EOF|Connection reset|Read timed out|Could not (GET|HEAD)|gradle-.*-bin.zip|Download.*failed|Connection timed out" /tmp/gradle.log && ! grep -qE "error:|Compilation failed|cannot find symbol|What went wrong:.*Execution failed" /tmp/gradle.log; then
-              echo "Falha de rede (tentativa $i de 3). A repetir em 20s..."
-              rm -rf ~/.gradle/wrapper/dists
-              sleep 20
+            if grep -qE "SSLException|Premature EOF|Connection reset|Read timed out|Could not (GET|HEAD)|gradle-.*-bin.zip|Download.*failed|Connection timed out|Could not find org\.|Could not find com\.|Could not resolve|Could not download|Could not HEAD" /tmp/gradle.log && ! grep -qE "error:|Compilation failed|cannot find symbol|What went wrong:.*Execution failed" /tmp/gradle.log; then
+              echo "Falha ao obter dependências (tentativa $i de 4). A repetir em 25s..."
+              EXTRA="--refresh-dependencies"
+              sleep 25
             else
               echo ""
               echo "================ ERRO DE COMPILAÇÃO (não é rede) ================"
