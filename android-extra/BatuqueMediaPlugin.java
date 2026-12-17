@@ -291,6 +291,18 @@ public class BatuqueMediaPlugin extends Plugin {
         });
     }
 
+    /** Inscreve este aparelho num tópico do Firebase (permite enviar avisos a todos pelo painel). */
+    @PluginMethod
+    public void subscribeTopic(PluginCall call) {
+        final String topic = call.getString("topic", "todos");
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic(topic)
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful()) call.resolve(); else call.reject("falhou");
+                });
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
     @Override
     protected void handleOnDestroy() {
         try { if (volObs != null) getContext().getContentResolver().unregisterContentObserver(volObs); } catch (Exception e) { }
