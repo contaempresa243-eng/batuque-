@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "464422967888",
+    "project_id": "batuque-559d5",
+    "storage_bucket": "batuque-559d5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:464422967888:android:6198af72d5169b72bc4f55",
+        "android_client_info": {
+          "package_name": "com.aldair.batuque"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAHJRImYwU24sZApRhOPsXc_NTTMmn3LRo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
