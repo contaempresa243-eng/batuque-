@@ -5,6 +5,9 @@ on:
   push:
     tags: ['apk-*']
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -126,3 +129,59 @@ jobs:
         with:
           name: Batuque-APK
           path: android/app/build/outputs/apk/release/*.apk
+
+      - name: Publicar APK numa Release (link público)
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -oE "APP_VERSION *= *'[^']+'" index.html | head -1 | sed -E "s/.*'([^']+)'.*/\1/")
+          [ -z "$VER" ] && VER="build-${GITHUB_RUN_NUMBER}"
+          cp android/app/build/outputs/apk/release/*.apk Batuque.apk
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" Batuque.apk --clobber
+            echo "novo=0" >> "$GITHUB_OUTPUT"
+          else
+            gh release create "v$VER" Batuque.apk --target "$GITHUB_SHA" --latest \
+              --title "Batuque $VER" \
+              --notes "APK do Batuque versão $VER. Descarrega o ficheiro Batuque.apk e instala por cima da versão antiga."
+            echo "novo=1" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$VER"
+
+      - name: Avisar os telemóveis (notificação Firebase)
+        if: steps.rel.outputs.novo == '1'
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VER: ${{ steps.rel.outputs.ver }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$SA_JSON" ]; then
+            echo "Segredo FIREBASE_SERVICE_ACCOUNT não definido. Notificação não enviada (o APK já está na Release)."
+            exit 0
+          fi
+          pip install --quiet --break-system-packages google-auth requests
+          python3 - <<'PY'
+          import os, json, requests
+          from google.oauth2 import service_account
+          import google.auth.transport.requests as gr
+          info = json.loads(os.environ["SA_JSON"])
+          cred = service_account.Credentials.from_service_account_info(
+              info, scopes=["https://www.googleapis.com/auth/firebase.messaging"])
+          cred.refresh(gr.Request())
+          ver, repo = os.environ["VER"], os.environ["REPO"]
+          url = f"https://github.com/{repo}/releases/latest"
+          msg = {"message": {"topic": "todos",
+                 "notification": {"title": "Batuque: nova versão " + ver,
+                                  "body": "Toca para descarregar e instalar a atualização."},
+                 "data": {"url": url},
+                 "android": {"priority": "HIGH",
+                             "notification": {"channel_id": "batuque_avisos"}}}}
+          r = requests.post(f"https://fcm.googleapis.com/v1/projects/{info['project_id']}/messages:send",
+                            headers={"Authorization": "Bearer " + cred.token},
+                            json=msg, timeout=30)
+          print(r.status_code, r.text)
+          if r.status_code >= 300:
+              print("Aviso: a notificação falhou, mas o APK está publicado na Release.")
+          PY
