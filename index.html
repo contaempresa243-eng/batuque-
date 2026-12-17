@@ -429,8 +429,9 @@ a.srow{color:inherit;text-decoration:none}
 #lyrics .lhead{position:relative;justify-content:space-between;align-items:flex-start;gap:8px;padding-left:10px;padding-right:12px}
 #lyrics .lhead>.ib{position:static;z-index:2;background:#0009;border-radius:50%;color:#fff;flex:none}
 #lhtxt{flex:1;min-width:0;padding-top:4px}
-#lhtt{font-size:17px;font-weight:800;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-#lhta{font-size:13px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lhtt{font-size:23px;font-weight:800;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+#lhta{font-size:17px;color:var(--mut);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lvz{display:block;width:100%;height:44px;margin-top:14px}
 #lplayer{flex:none;margin-left:auto}
 .lpl{display:block;width:104px;height:138px;padding:0;border-radius:16px}
 .lpl .meta{display:none}
@@ -808,7 +809,7 @@ nav{background:var(--bgg,var(--bg));box-shadow:inset 0 1px 0 var(--gbd);border-t
 </div>
 
 <div id="lyrics">
-  <div class="lhead"><button class="ib" id="lyback" aria-label="Voltar"></button><div id="lhtxt"><div id="lhtt"></div><div id="lhta"></div></div><div id="lplayer"></div></div>
+  <div class="lhead"><button class="ib" id="lyback" aria-label="Voltar"></button><div id="lhtxt"><div id="lhtt"></div><div id="lhta"></div><canvas id="lvz"></canvas></div><div id="lplayer"></div></div>
   <div class="lbar"><button id="lglobe" aria-label="Traduzir a letra"></button><button id="lauto" aria-pressed="true">Letra a subir</button><div class="lbtns"><button id="ldel" aria-label="Apagar letra guardada"></button><button id="ledit" aria-label="Editar texto da letra"></button><button id="lbg" aria-label="Fundo do ecrã de letra"></button></div></div>
   <div id="ltext"></div>
   <div class="lfoot"><button class="lbtn pill" id="lknow" aria-label="Sabias?"></button><button class="lbtn" id="lsearch" aria-label="Procurar letra"></button><div class="lacts"><button class="lbtn sm" id="lprint" aria-label="Imprimir letra"></button><button class="lbtn sm" id="lshare" aria-label="Partilhar letra"></button></div></div>
@@ -1034,7 +1035,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 let toastT;const toast=(m,ms)=>{const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||1800);};
 
 /* ---------- Definições e tema ---------- */
-const APP_VERSION='1.55.1';
+const APP_VERSION='1.56.0';
 const APP_INFO={created:'Outubro de 2026',place:'Angola'};
 /* Ecrã «Sobre o Batuque»: edita aqui o teu nome, contactos e links */
 const ABOUT={
@@ -4011,7 +4012,42 @@ function lyUI(){
   const d=audio.duration||0;$('#lprog').style.width=d?(audio.currentTime/d*100)+'%':'0';
   if(t.id!==lyCur){lyCur=t.id;lyLang='orig';lyRender();}
 }
-function openLyrics(){lyCur=null;$('#lyrics').classList.add('show');lyUI();if(!cur())lyRender();}
+function openLyrics(){lyCur=null;$('#lyrics').classList.add('show');lyUI();if(!cur())lyRender();lvzStart();}
+/* visualizador de frequências no cabeçalho da letra */
+let lvzRun=false,lvzPk=[],lvzCol='#ffcb05',lvzT=0;
+function lvzStart(){
+  if(lvzRun)return;lvzRun=true;
+  try{lvzCol=(getComputedStyle($('#lyrics')).getPropertyValue('--yel')||'').trim()||'#ffcb05';}catch(e){}
+  requestAnimationFrame(lvzDraw);
+}
+function lvzDraw(ts){
+  const ly=$('#lyrics'),cv=$('#lvz');
+  if(!ly||!cv||!ly.classList.contains('show')||document.hidden){lvzRun=false;return;}
+  requestAnimationFrame(lvzDraw);
+  if(ts-lvzT<33)return;lvzT=ts;
+  const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  if(!vzAn&&!audio.paused)initEQ();
+  const NB=Math.max(12,Math.floor(w/9)),gap=3,bw=(w-gap*(NB-1))/NB;
+  let d=null;
+  if(vzAn&&!audio.paused){d=new Uint8Array(vzAn.frequencyBinCount);vzAn.getByteFrequencyData(d);}
+  g.fillStyle=lvzCol;
+  for(let i=0;i<NB;i++){
+    let v=0;
+    if(d){
+      const a=Math.floor(Math.pow(i/NB,1.6)*86)+1,b=Math.max(a+1,Math.floor(Math.pow((i+1)/NB,1.6)*86)+1);
+      let m=0;for(let k=a;k<b&&k<d.length;k++)if(d[k]>m)m=d[k];
+      v=Math.min(1,Math.pow(m/255,1.25)*(1+i/NB*.5));
+    }
+    const pk=lvzPk[i]||0;lvzPk[i]=v>pk?v:Math.max(0,pk-.045);
+    const bh=Math.max(3,lvzPk[i]*h),x=i*(bw+gap),y=h-bh,r=Math.min(bw/2,3);
+    g.beginPath();
+    if(g.roundRect)g.roundRect(x,y,bw,bh,r);else g.rect(x,y,bw,bh);
+    g.fill();
+  }
+}
 async function lySearch(){
   const t=cur();if(!t){toast('Toca uma música primeiro');return;}
   if(lyBusy)return;
